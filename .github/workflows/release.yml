@@ -48,15 +48,23 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Determine release tag
+      - name: Determine and validate release tag
         run: |
           if [ "${{ github.ref_type }}" = "tag" ]; then
-            TAG="${{ github.ref_name }}"
+            RAW_TAG="${{ github.ref_name }}"
           elif [ -n "${{ inputs.tag_name }}" ]; then
-            TAG="${{ inputs.tag_name }}"
+            RAW_TAG="${{ inputs.tag_name }}"
           else
+            RAW_TAG="v0.0.${{ github.run_number }}"
+          fi
+
+          # Strip whitespace and invalid ref characters so GitHub Release API always gets a valid tag_name
+          TAG=$(printf '%s' "$RAW_TAG" | tr -d '[:space:]' | sed 's/[^A-Za-z0-9._-]/-/g')
+          if [ -z "$TAG" ]; then
             TAG="v0.0.${{ github.run_number }}"
           fi
+
+          echo "Using release tag: $TAG"
           echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
 
       - name: Build signed release APK (or fallback to debug APK)
@@ -104,10 +112,21 @@ jobs:
         if: always()
         run: rm -f my-upload-key.jks debug.keystore
 
+      - name: Ensure git tag exists for manual runs
+        if: github.ref_type != 'tag'
+        run: |
+          if [ -z "$(git ls-remote --tags origin "refs/tags/${RELEASE_TAG}")" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag "${RELEASE_TAG}"
+            git push origin "${RELEASE_TAG}"
+          fi
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.RELEASE_TAG }}
+          target_commitish: ${{ github.sha }}
           name: Ghost Touch Blocker ${{ env.RELEASE_TAG }}
           files: dist/GhostTouchBlocker-${{ env.RELEASE_TAG }}.apk
           generate_release_notes: true

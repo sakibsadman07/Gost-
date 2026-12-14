@@ -37,6 +37,7 @@ import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.GhostDetectionScreen
 import com.example.ui.screens.GridEditorScreen
 import com.example.ui.screens.ManualSwipeTestScreen
+import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.GhostTouchBlockerTheme
 import com.example.viewmodel.AppScreen
 import com.example.viewmodel.MainViewModel
@@ -103,6 +104,7 @@ class MainActivity : ComponentActivity() {
                                     onOpenGhostScan = { vm.navigateTo(AppScreen.GHOST_SCAN) },
                                     onOpenSwipeTest = { vm.navigateTo(AppScreen.MANUAL_SWIPE_TEST) },
                                     onOpenGridEditor = { vm.navigateTo(AppScreen.GRID_EDITOR) },
+                                    onOpenSettings = { vm.navigateTo(AppScreen.SETTINGS) },
                                     onToggleOverlayTint = vm::setShowOverlayTint,
                                     onOpenPermissionGuide = vm::openPermissionGuide
                                 )
@@ -110,8 +112,12 @@ class MainActivity : ComponentActivity() {
 
                             AppScreen.GHOST_SCAN -> {
                                 GhostDetectionScreen(
+                                    safeZone = config.safeZone,
                                     onApplyDetected = { detected ->
                                         vm.applyDetectedCellsToEditor(detected)
+                                    },
+                                    onMoveSafeZone = { newCorner ->
+                                        vm.updateSafeZoneCorner(newCorner, showToast = true)
                                     },
                                     onBack = vm::navigateBackToDashboard
                                 )
@@ -119,6 +125,7 @@ class MainActivity : ComponentActivity() {
 
                             AppScreen.MANUAL_SWIPE_TEST -> {
                                 ManualSwipeTestScreen(
+                                    safeZone = config.safeZone,
                                     onAddDeadZones = { dead ->
                                         vm.applyDetectedCellsToEditor(dead)
                                     },
@@ -132,10 +139,28 @@ class MainActivity : ComponentActivity() {
                             AppScreen.GRID_EDITOR -> {
                                 GridEditorScreen(
                                     draftCells = draftCells,
+                                    safeZone = config.safeZone,
                                     onToggleCell = vm::toggleDraftCell,
+                                    onMoveSafeZone = { newCorner ->
+                                        vm.updateSafeZoneCorner(newCorner, showToast = true)
+                                    },
                                     onAutoDetect = { vm.navigateTo(AppScreen.GHOST_SCAN) },
                                     onClearAll = vm::clearDraftCells,
                                     onSave = vm::saveDraftCells,
+                                    onBack = vm::navigateBackToDashboard
+                                )
+                            }
+
+                            AppScreen.SETTINGS -> {
+                                SettingsScreen(
+                                    config = config,
+                                    onSelectSafeZoneSize = vm::updateSafeZoneSize,
+                                    onSelectSafeZoneCorner = { corner ->
+                                        vm.updateSafeZoneCorner(corner, showToast = false)
+                                    },
+                                    onToggleOverlayTint = vm::setShowOverlayTint,
+                                    onToggleLanguage = vm::toggleLanguage,
+                                    onOpenPermissionGuide = vm::openPermissionGuide,
                                     onBack = vm::navigateBackToDashboard
                                 )
                             }

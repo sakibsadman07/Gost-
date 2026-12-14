@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material.icons.filled.Radar
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.SwapVert
@@ -53,6 +54,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.example.model.GridConfig
+import com.example.model.SafeZoneConfig
+import com.example.model.SafeZoneCorner
+import com.example.model.SafeZoneTouchFilter
+import com.example.model.filterSafeZoneTouches
 import com.example.ui.components.CellVisualState
 import com.example.ui.components.GridOverlayCanvas
 import com.example.ui.i18n.LocalAppStrings
@@ -65,7 +70,9 @@ import com.example.ui.theme.SlateSurface
 @Composable
 fun GridEditorScreen(
     draftCells: Set<Int>,
+    safeZone: SafeZoneConfig,
     onToggleCell: (Int) -> Unit,
+    onMoveSafeZone: (SafeZoneCorner) -> Unit,
     onAutoDetect: () -> Unit,
     onClearAll: () -> Unit,
     onSave: () -> Unit,
@@ -76,8 +83,16 @@ fun GridEditorScreen(
 
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var livePreview by remember { mutableStateOf(false) }
-    var dockAtBottom by remember { mutableStateOf(true) }
+    var dockAtBottom by remember {
+        mutableStateOf(
+            safeZone.corner == SafeZoneCorner.TOP_LEFT ||
+                safeZone.corner == SafeZoneCorner.TOP_RIGHT
+        )
+    }
     var showClearConfirm by remember { mutableStateOf(false) }
+    var showMoveSafeDialog by remember { mutableStateOf(false) }
+
+    val safeZoneFilter = remember { SafeZoneTouchFilter() }
 
     val visualStates = remember(draftCells) {
         draftCells.associateWith { CellVisualState.BLOCKED }
@@ -91,6 +106,7 @@ fun GridEditorScreen(
             .fillMaxSize()
             .background(DeepCanvas)
             .onSizeChanged { canvasSize = it }
+            .filterSafeZoneTouches(filter = safeZoneFilter)
             .pointerInput(canvasSize) {
                 detectTapGestures { offset ->
                     val idx = GridConfig.pointToCellIndex(
@@ -107,6 +123,7 @@ fun GridEditorScreen(
     ) {
         GridOverlayCanvas(
             cellStates = visualStates,
+            safeZone = safeZone,
             safeCornerLabel = strings.safeCornerBadge,
             livePreviewMode = livePreview
         )
@@ -116,7 +133,6 @@ fun GridEditorScreen(
                 .align(if (dockAtBottom) Alignment.BottomCenter else Alignment.TopCenter)
                 .windowInsetsPadding(if (dockAtBottom) WindowInsets.navigationBars else WindowInsets.statusBars)
                 .padding(horizontal = 14.dp, vertical = 12.dp)
-                .padding(end = if (dockAtBottom) 44.dp else 0.dp)
                 .widthIn(max = 580.dp)
                 .fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = SlateSurface.copy(alpha = 0.95f))
@@ -168,13 +184,23 @@ fun GridEditorScreen(
                         }
                     }
 
-                    FilledTonalButton(
-                        onClick = { dockAtBottom = !dockAtBottom },
-                        modifier = Modifier
-                            .height(48.dp)
-                            .testTag("editor_flip_dock_button")
-                    ) {
-                        Icon(Icons.Filled.SwapVert, contentDescription = strings.flipControlsBtn)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilledTonalButton(
+                            onClick = { showMoveSafeDialog = true },
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("editor_move_safe_button")
+                        ) {
+                            Icon(Icons.Filled.OpenWith, contentDescription = strings.moveSafeZoneBtn)
+                        }
+                        FilledTonalButton(
+                            onClick = { dockAtBottom = !dockAtBottom },
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("editor_flip_dock_button")
+                        ) {
+                            Icon(Icons.Filled.SwapVert, contentDescription = strings.flipControlsBtn)
+                        }
                     }
                 }
 
@@ -273,6 +299,37 @@ fun GridEditorScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showClearConfirm = false }) {
+                    Text(strings.cancelBtn)
+                }
+            }
+        )
+    }
+
+    if (showMoveSafeDialog) {
+        AlertDialog(
+            onDismissRequest = { showMoveSafeDialog = false },
+            title = { Text(strings.chooseSafeCornerTitle) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SafeZoneCorner.entries.forEach { corner ->
+                        FilledTonalButton(
+                            onClick = {
+                                showMoveSafeDialog = false
+                                onMoveSafeZone(corner)
+                            },
+                            enabled = corner != safeZone.corner,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                        ) {
+                            Text(strings.cornerLabel(corner))
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showMoveSafeDialog = false }) {
                     Text(strings.cancelBtn)
                 }
             }

@@ -9,6 +9,9 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.GridConfig
+import com.example.model.SafeZoneConfig
+import com.example.model.SafeZoneCorner
+import com.example.model.SafeZoneSize
 import com.example.ui.i18n.AppLanguage
 import java.util.Locale
 import kotlinx.coroutines.flow.Flow
@@ -22,11 +25,12 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
 data class StoredBlockerConfig(
     val blockedCells: Set<Int>,
     val language: AppLanguage,
-    val showOverlayTint: Boolean
+    val showOverlayTint: Boolean,
+    val safeZone: SafeZoneConfig = SafeZoneConfig()
 )
 
 /**
- * Stores ONLY user-configured blocked grid cells and UI preferences in DataStore.
+ * Stores user-configured blocked grid cells, SAFE zone settings, and UI preferences in DataStore.
  * Blocking active state is intentionally NOT persisted so that after a reboot
  * blocking remains OFF until the user manually enables it.
  */
@@ -36,12 +40,18 @@ class BlockMapRepository(private val context: Context) {
         val BLOCKED_CELLS = stringSetPreferencesKey("blocked_cells")
         val LANGUAGE_CODE = stringPreferencesKey("language_code")
         val SHOW_OVERLAY_TINT = booleanPreferencesKey("show_overlay_tint")
+        val SAFE_ZONE_SIZE = stringPreferencesKey("safe_zone_size")
+        val SAFE_ZONE_CORNER = stringPreferencesKey("safe_zone_corner")
     }
 
     val configFlow: Flow<StoredBlockerConfig> = context.dataStore.data.map { prefs ->
+        val safeZone = SafeZoneConfig(
+            size = SafeZoneSize.fromName(prefs[Keys.SAFE_ZONE_SIZE]),
+            corner = SafeZoneCorner.fromName(prefs[Keys.SAFE_ZONE_CORNER])
+        )
         val rawSet = prefs[Keys.BLOCKED_CELLS] ?: emptySet()
         val parsed = rawSet.mapNotNull { it.toIntOrNull() }
-        val safeCells = GridConfig.sanitizeBlockedCells(parsed)
+        val safeCells = GridConfig.sanitizeBlockedCells(parsed, safeZone)
 
         val savedLang = prefs[Keys.LANGUAGE_CODE]
         val language = when (savedLang) {
@@ -59,16 +69,32 @@ class BlockMapRepository(private val context: Context) {
         StoredBlockerConfig(
             blockedCells = safeCells,
             language = language,
-            showOverlayTint = showTint
+            showOverlayTint = showTint,
+            safeZone = safeZone
         )
     }
 
     suspend fun getCurrentConfig(): StoredBlockerConfig = configFlow.first()
 
-    suspend fun saveBlockedCells(cells: Set<Int>) {
-        val safe = GridConfig.sanitizeBlockedCells(cells)
+    suspend fun saveBlockedCells(cells: Set<Int>, safeZone: SafeZoneConfig? = null) {
         context.dataStore.edit { prefs ->
+            val effectiveSafeZone = safeZone ?: SafeZoneConfig(
+                size = SafeZoneSize.fromName(prefs[Keys.SAFE_ZONE_SIZE]),
+                corner = SafeZoneCorner.fromName(prefs[Keys.SAFE_ZONE_CORNER])
+            )
+            val safe = GridConfig.sanitizeBlockedCells(cells, effectiveSafeZone)
             prefs[Keys.BLOCKED_CELLS] = safe.map { it.toString() }.toSet()
+        }
+    }
+
+    suspend fun setSafeZone(safeZone: SafeZoneConfig) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.SAFE_ZONE_SIZE] = safeZone.size.name
+            prefs[Keys.SAFE_ZONE_CORNER] = safeZone.corner.name
+            // Strip any previously blocked cells that now overlap the relocated/resized SAFE zone
+            val existing = (prefs[Keys.BLOCKED_CELLS] ?: emptySet()).mapNotNull { it.toIntOrNull() }
+            val reSanitized = GridConfig.sanitizeBlockedCells(existing, safeZone)
+            prefs[Keys.BLOCKED_CELLS] = reSanitized.map { it.toString() }.toSet()
         }
     }
 

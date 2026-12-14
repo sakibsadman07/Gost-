@@ -11,6 +11,9 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.BlockMapRepository
 import com.example.data.StoredBlockerConfig
 import com.example.model.GridConfig
+import com.example.model.SafeZoneConfig
+import com.example.model.SafeZoneCorner
+import com.example.model.SafeZoneSize
 import com.example.model.ToggleResult
 import com.example.service.BlockerRuntimeState
 import com.example.service.BlockerRuntimeStatus
@@ -28,7 +31,8 @@ enum class AppScreen {
     DASHBOARD,
     GHOST_SCAN,
     MANUAL_SWIPE_TEST,
-    GRID_EDITOR
+    GRID_EDITOR,
+    SETTINGS
 }
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -42,7 +46,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         initialValue = StoredBlockerConfig(
             blockedCells = emptySet(),
             language = AppLanguage.ENGLISH,
-            showOverlayTint = false
+            showOverlayTint = false,
+            safeZone = SafeZoneConfig()
         )
     )
 
@@ -111,6 +116,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun updateSafeZoneSize(size: SafeZoneSize) {
+        val updated = savedConfig.value.safeZone.copy(size = size)
+        applySafeZoneChange(updated, showMovedToast = false)
+    }
+
+    fun updateSafeZoneCorner(corner: SafeZoneCorner, showToast: Boolean = false) {
+        val updated = savedConfig.value.safeZone.copy(corner = corner)
+        applySafeZoneChange(updated, showMovedToast = showToast)
+    }
+
+    private fun applySafeZoneChange(newSafeZone: SafeZoneConfig, showMovedToast: Boolean) {
+        val strings = stringsFor(savedConfig.value.language)
+        _draftBlockedCells.value = GridConfig.sanitizeBlockedCells(
+            _draftBlockedCells.value,
+            newSafeZone
+        )
+        viewModelScope.launch {
+            repository.setSafeZone(newSafeZone)
+            TouchBlockerService.refreshIfRunning(appContext)
+            if (showMovedToast) {
+                _feedbackMessage.value = strings.safeZoneMovedMsg(strings.cornerLabel(newSafeZone.corner))
+            }
+        }
+    }
+
     fun openPermissionGuide() {
         refreshPermissions()
         _showPermissionGuide.value = true
@@ -122,7 +152,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun navigateTo(screen: AppScreen) {
         if (screen == AppScreen.GRID_EDITOR) {
-            _draftBlockedCells.value = GridConfig.sanitizeBlockedCells(savedConfig.value.blockedCells)
+            _draftBlockedCells.value = GridConfig.sanitizeBlockedCells(
+                savedConfig.value.blockedCells,
+                savedConfig.value.safeZone
+            )
         }
         _currentScreen.value = screen
     }
@@ -165,7 +198,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleDraftCell(index: Int) {
         val strings = stringsFor(savedConfig.value.language)
-        when (val result = GridConfig.tryToggleCell(_draftBlockedCells.value, index)) {
+        val safeZone = savedConfig.value.safeZone
+        when (val result = GridConfig.tryToggleCell(_draftBlockedCells.value, index, safeZone)) {
             is ToggleResult.Updated -> _draftBlockedCells.value = result.cells
             ToggleResult.SafetyCapReached -> {
                 _feedbackMessage.value = strings.capReachedWarning(GridConfig.MAX_BLOCKED_CELLS)
@@ -182,10 +216,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun saveDraftCells() {
         val strings = stringsFor(savedConfig.value.language)
-        val safe = GridConfig.sanitizeBlockedCells(_draftBlockedCells.value)
+        val safeZone = savedConfig.value.safeZone
+        val safe = GridConfig.sanitizeBlockedCells(_draftBlockedCells.value, safeZone)
         _draftBlockedCells.value = safe
         viewModelScope.launch {
-            repository.saveBlockedCells(safe)
+            repository.saveBlockedCells(safe, safeZone)
             if (safe.isEmpty()) {
                 TouchBlockerService.pauseBlocking(appContext)
             } else {
@@ -197,7 +232,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun applyDetectedCellsToEditor(detectedCells: Set<Int>) {
         val strings = stringsFor(savedConfig.value.language)
-        val mergeResult = GridConfig.mergeWithCap(savedConfig.value.blockedCells, detectedCells)
+        val safeZone = savedConfig.value.safeZone
+        val mergeResult = GridConfig.mergeWithCap(
+            existing = savedConfig.value.blockedCells,
+            additions = detectedCells,
+            safeZone = safeZone
+        )
         _draftBlockedCells.value = mergeResult.cells
         if (mergeResult.wasCapped) {
             _feedbackMessage.value = strings.capReachedWarning(GridConfig.MAX_BLOCKED_CELLS)
@@ -207,7 +247,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun replaceDraftAndOpenEditor(candidateCells: Set<Int>) {
         val strings = stringsFor(savedConfig.value.language)
-        val sanitized = GridConfig.sanitizeBlockedCells(candidateCells)
+        val safeZone = savedConfig.value.safeZone
+        val sanitized = GridConfig.sanitizeBlockedCells(candidateCells, safeZone)
         _draftBlockedCells.value = sanitized
         if (candidateCells.size > GridConfig.MAX_BLOCKED_CELLS) {
             _feedbackMessage.value = strings.capReachedWarning(GridConfig.MAX_BLOCKED_CELLS)

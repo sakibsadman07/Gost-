@@ -1,6 +1,8 @@
 package com.example.ui.i18n
 
 import androidx.compose.runtime.compositionLocalOf
+import com.example.model.SafeZoneCorner
+import com.example.model.SafeZoneSize
 
 enum class AppLanguage(val code: String, val displayLabel: String) {
     ENGLISH("en", "EN"),
@@ -26,12 +28,31 @@ data class AppStrings(
     val manualTestSubtitle: String,
     val editGridBtn: String,
     val editGridSubtitle: String,
+    val settingsBtn: String,
+    val settingsTitle: String,
+    val safeZoneSectionTitle: String,
+    val safeZoneSizeLabel: String,
+    val safeZoneCornerLabel: String,
+    val sizeSmallLabel: String,
+    val sizeMediumLabel: String,
+    val sizeLargeLabel: String,
+    val cornerTopLeft: String,
+    val cornerTopRight: String,
+    val cornerBottomLeft: String,
+    val cornerBottomRight: String,
+    val safeZoneFilterTitle: String,
+    val safeZoneFilterDesc: String,
+    val safeZoneFilterTestBtn: String,
+    val safeZoneFilterStats: (Int, Int) -> String,
+    val safeZoneFilterAccepted: (Long) -> String,
+    val safeZoneFilterRejectedShort: (Long) -> String,
+    val safeZoneFilterRejectedFast: (Int) -> String,
     val overlayTintLabel: String,
     val overlayTintDesc: String,
     val safetyRulesTitle: String,
     val safetyRuleCap: (Int, Int) -> String,
     val safetyRuleReboot: String,
-    val safetyRuleCorner: String,
+    val safetyRuleCorner: (String, String) -> String,
     val permissionGuideTitle: String,
     val permissionGrantedBadge: String,
     val permissionNeededBadge: String,
@@ -47,13 +68,18 @@ data class AppStrings(
     val ghostScanTitle: String,
     val ghostPrepHint: (Int) -> String,
     val ghostScanningHint: (Int) -> String,
-    val ghostHitsCounter: (Int, Int) -> String,
+    val ghostHitsCounter: (Int, Int, Int) -> String,
     val startScanBtn: String,
     val stopScanBtn: String,
     val scanCompleteTitle: String,
     val scanCompleteBody: (Int) -> String,
+    val scanSafeZoneWarningBody: (Int) -> String,
     val scanNoneFoundBody: String,
     val applyToGridBtn: String,
+    val moveSafeZoneBtn: String,
+    val chooseSafeCornerTitle: String,
+    val chooseSafeCornerHint: (String) -> String,
+    val safeZoneMovedMsg: (String) -> String,
     val discardBtn: String,
     val swipeTestTitle: String,
     val swipeTestInstruction: String,
@@ -87,9 +113,21 @@ data class AppStrings(
     val notifTitleTest: String,
     val notifBodyActive: (Int, String) -> String,
     val notifBodyTest: (Int) -> String,
-    val notifActionPause: String,
-    val rebootNoteBanner: String
-)
+    val notifActionPause: String
+) {
+    fun sizeLabel(size: SafeZoneSize): String = when (size) {
+        SafeZoneSize.SMALL -> sizeSmallLabel
+        SafeZoneSize.MEDIUM -> sizeMediumLabel
+        SafeZoneSize.LARGE -> sizeLargeLabel
+    }
+
+    fun cornerLabel(corner: SafeZoneCorner): String = when (corner) {
+        SafeZoneCorner.TOP_LEFT -> cornerTopLeft
+        SafeZoneCorner.TOP_RIGHT -> cornerTopRight
+        SafeZoneCorner.BOTTOM_LEFT -> cornerBottomLeft
+        SafeZoneCorner.BOTTOM_RIGHT -> cornerBottomRight
+    }
+}
 
 val EnglishStrings = AppStrings(
     appTitle = "Ghost Touch Blocker",
@@ -105,17 +143,36 @@ val EnglishStrings = AppStrings(
     testBlockingBtn = "10s Test Blocking",
     testBlockingSubtitle = "Auto-stops after 10s so you can't get locked out",
     detectGhostBtn = "Auto Detect (30s)",
-    detectGhostSubtitle = "Hands-off scan catches phantom touches",
+    detectGhostSubtitle = "Hands-off scan catches phantom touches (orange = inside SAFE zone)",
     manualTestBtn = "Manual Swipe Test",
     manualTestSubtitle = "Swipe across screen to find dead zones",
     editGridBtn = "Edit Block Grid",
     editGridSubtitle = "Tap cells to block/unblock with live preview",
+    settingsBtn = "SAFE Zone & Settings",
+    settingsTitle = "Settings & SAFE Zone",
+    safeZoneSectionTitle = "Emergency SAFE Zone",
+    safeZoneSizeLabel = "SAFE Zone Size",
+    safeZoneCornerLabel = "SAFE Zone Corner",
+    sizeSmallLabel = "Small (2×2)",
+    sizeMediumLabel = "Medium (3×3)",
+    sizeLargeLabel = "Large (4×4)",
+    cornerTopLeft = "Top-Left",
+    cornerTopRight = "Top-Right",
+    cornerBottomLeft = "Bottom-Left",
+    cornerBottomRight = "Bottom-Right",
+    safeZoneFilterTitle = "SAFE Zone Touch Filter",
+    safeZoneFilterDesc = "SAFE zone is never blocked. Inside this app's SAFE zone controls, touches <80ms or >5 taps/sec are automatically filtered so real taps still work.",
+    safeZoneFilterTestBtn = "Tap here to test SAFE zone filter",
+    safeZoneFilterStats = { accepted, filtered -> "Real taps: $accepted · Filtered ghosts: $filtered" },
+    safeZoneFilterAccepted = { ms -> "Accepted real tap (${ms}ms)" },
+    safeZoneFilterRejectedShort = { ms -> "Filtered ghost touch (<80ms: ${ms}ms)" },
+    safeZoneFilterRejectedFast = { count -> "Filtered rapid burst ($count taps/sec > 5/s)" },
     overlayTintLabel = "Show subtle tint on blocked zones",
     overlayTintDesc = "Off = 100% transparent overlay; On = faint red guide",
     safetyRulesTitle = "Built-in Safety Guards",
     safetyRuleCap = { maxCells, total -> "Max 40% screen block cap ($maxCells/$total cells)" },
     safetyRuleReboot = "Never auto-starts after reboot (phone stays safe)",
-    safetyRuleCorner = "Bottom-right corner stays permanently unblocked",
+    safetyRuleCorner = { corner, size -> "SAFE zone ($corner · $size) is never blocked" },
     permissionGuideTitle = "Overlay Permission Guide",
     permissionGrantedBadge = "Granted",
     permissionNeededBadge = "Required",
@@ -131,13 +188,22 @@ val EnglishStrings = AppStrings(
     ghostScanTitle = "30s Ghost Touch Scan",
     ghostPrepHint = { sec -> "Hands off! Scan starts in ${sec}s..." },
     ghostScanningHint = { sec -> "Do NOT touch the phone (${sec}s left)" },
-    ghostHitsCounter = { cells, hits -> "$cells ghost cells · $hits phantom events" },
+    ghostHitsCounter = { blockable, safeWarnings, hits ->
+        "$blockable blockable · $safeWarnings in SAFE zone · $hits events"
+    },
     startScanBtn = "Start 30s Scan",
     stopScanBtn = "Stop Early",
     scanCompleteTitle = "Ghost Scan Complete",
-    scanCompleteBody = { count -> "Detected $count phantom touch cells. Add them to your block map?" },
+    scanCompleteBody = { count -> "Detected $count blockable phantom touch cells." },
+    scanSafeZoneWarningBody = { count ->
+        "Warning: $count ghost cell(s) appeared inside your SAFE zone (marked orange). Move SAFE zone to a clean corner so they can be blocked."
+    },
     scanNoneFoundBody = "No phantom touches occurred during the scan.",
     applyToGridBtn = "Add to Block Map",
+    moveSafeZoneBtn = "Move SAFE zone",
+    chooseSafeCornerTitle = "Move SAFE Zone",
+    chooseSafeCornerHint = { suggested -> "Pick a clean corner (recommended: $suggested):" },
+    safeZoneMovedMsg = { corner -> "SAFE zone moved to $corner. Tap Start 30s Scan to re-test." },
     discardBtn = "Discard",
     swipeTestTitle = "Manual Swipe Test",
     swipeTestInstruction = "Swipe your finger over every working area. Untouched cells will be marked dead.",
@@ -159,7 +225,7 @@ val EnglishStrings = AppStrings(
     flipControlsBtn = "Move Bar",
     backBtn = "Back",
     capReachedWarning = { max -> "40% safety limit reached (max $max cells)" },
-    safeCornerProtectedMsg = "Emergency bottom-right corner cannot be blocked",
+    safeCornerProtectedMsg = "SAFE zone cannot be blocked — move it in Settings to block this corner",
     safeCornerBadge = "SAFE",
     savedToastMsg = "Block map saved",
     noZonesToBlockWarning = "Select or detect at least 1 cell first",
@@ -171,8 +237,7 @@ val EnglishStrings = AppStrings(
     notifTitleTest = "10s Safety Test Active",
     notifBodyActive = { count, pct -> "Blocking $count zones ($pct% of screen)" },
     notifBodyTest = { sec -> "Auto-stopping in ${sec}s" },
-    notifActionPause = "Pause blocking",
-    rebootNoteBanner = "Reboot safe: Blocking stays off after restart until you re-enable it here."
+    notifActionPause = "Pause blocking"
 )
 
 val BengaliStrings = AppStrings(
@@ -189,17 +254,36 @@ val BengaliStrings = AppStrings(
     testBlockingBtn = "১০ সেকেন্ড টেস্ট করুন",
     testBlockingSubtitle = "লক হয়ে যাওয়া এড়াতে ১০ সেকেন্ড পর নিজেই বন্ধ হবে",
     detectGhostBtn = "অটো ডিটেক্ট (৩০সে.)",
-    detectGhostSubtitle = "ফোন না ছুঁয়ে অবাঞ্ছিত ঘোস্ট টাচ খুঁজুন",
+    detectGhostSubtitle = "ফোন না ছুঁয়ে ঘোস্ট টাচ খুঁজুন (কমলা = SAFE জোনের ভেতরে)",
     manualTestBtn = "ম্যানুয়াল সোয়াইপ টেস্ট",
     manualTestSubtitle = "স্ক্রিনে আঙুল ঘষে অচল (ডেড) অংশ খুঁজুন",
     editGridBtn = "ব্লক গ্রিড এডিট করুন",
     editGridSubtitle = "লাইভ প্রিভিউসহ ঘর ট্যাপ করে ব্লক বা আনব্লক করুন",
+    settingsBtn = "SAFE জোন ও সেটিংস",
+    settingsTitle = "সেটিংস ও SAFE জোন",
+    safeZoneSectionTitle = "জরুরি SAFE জোন",
+    safeZoneSizeLabel = "SAFE জোনের আকার",
+    safeZoneCornerLabel = "SAFE জোনের কোণা",
+    sizeSmallLabel = "ছোট (২×২)",
+    sizeMediumLabel = "মাঝারি (৩×৩)",
+    sizeLargeLabel = "বড় (৪×৪)",
+    cornerTopLeft = "উপরে-বামে",
+    cornerTopRight = "উপরে-ডানে",
+    cornerBottomLeft = "নিচে-বামে",
+    cornerBottomRight = "নিচে-ডানে",
+    safeZoneFilterTitle = "SAFE জোন টাচ ফিল্টার",
+    safeZoneFilterDesc = "SAFE জোন কখনোই ব্লক করা হয় না। এই অ্যাপের SAFE জোন কন্ট্রোলে ৮০ms-এর কম বা প্রতি সেকেন্ডে ৫ বারের বেশি দ্রুত টাচ ফিল্টার করা হয় যাতে আসল ট্যাপ কাজ করে।",
+    safeZoneFilterTestBtn = "SAFE জোন ফিল্টার পরীক্ষা করতে ট্যাপ করুন",
+    safeZoneFilterStats = { accepted, filtered -> "আসল ট্যাপ: $accepted · ফিল্টার হওয়া ঘোস্ট: $filtered" },
+    safeZoneFilterAccepted = { ms -> "আসল ট্যাপ গৃহীত (${ms}ms)" },
+    safeZoneFilterRejectedShort = { ms -> "ঘোস্ট টাচ বাদ (<80ms: ${ms}ms)" },
+    safeZoneFilterRejectedFast = { count -> "দ্রুত বার্স্ট বাদ ($count ট্যাপ/সে. > 5/s)" },
     overlayTintLabel = "ব্লক করা অংশে হালকা লাল আভা দেখান",
     overlayTintDesc = "বন্ধ = সম্পূর্ণ স্বচ্ছ ওভারলে; চালু = হালকা লাল চিহ্ন",
     safetyRulesTitle = "বিল্ট-ইন সুরক্ষা ব্যবস্থা",
     safetyRuleCap = { maxCells, total -> "সর্বোচ্চ ৪০% স্ক্রিন ব্লক সীমা ($maxCells/$total ঘর)" },
     safetyRuleReboot = "রিবুটের পর স্বয়ংক্রিয়ভাবে চালু হয় না (ফোন নিরাপদ থাকে)",
-    safetyRuleCorner = "ডানদিকের নিচের কোণা সবসময় আনব্লক থাকবে",
+    safetyRuleCorner = { corner, size -> "SAFE জোন ($corner · $size) কখনোই ব্লক হবে না" },
     permissionGuideTitle = "ওভারলে অনুমতি নির্দেশিকা",
     permissionGrantedBadge = "অনুমোদিত",
     permissionNeededBadge = "প্রয়োজন",
@@ -215,13 +299,22 @@ val BengaliStrings = AppStrings(
     ghostScanTitle = "৩০ সেকেন্ডের ঘোস্ট টাচ স্ক্যান",
     ghostPrepHint = { sec -> "হাত সরিয়ে নিন! স্ক্যান শুরু হচ্ছে ${sec}সে. পর..." },
     ghostScanningHint = { sec -> "ফোন স্পর্শ করবেন না (${sec}সে. বাকি)" },
-    ghostHitsCounter = { cells, hits -> "${cells}টি ঘোস্ট ঘর · ${hits}টি অবাঞ্ছিত টাচ" },
+    ghostHitsCounter = { blockable, safeWarnings, hits ->
+        "${blockable}টি ব্লকযোগ্য · SAFE জোনে ${safeWarnings}টি · ${hits}টি টাচ"
+    },
     startScanBtn = "৩০সে. স্ক্যান শুরু করুন",
     stopScanBtn = "আগেই থামান",
     scanCompleteTitle = "ঘোস্ট স্ক্যান সম্পন্ন",
-    scanCompleteBody = { count -> "${count}টি ঘরে অবাঞ্ছিত টাচ পাওয়া গেছে। এগুলো ব্লক ম্যাপে যোগ করবেন?" },
+    scanCompleteBody = { count -> "${count}টি ব্লকযোগ্য ঘরে অবাঞ্ছিত টাচ পাওয়া গেছে।" },
+    scanSafeZoneWarningBody = { count ->
+        "সতর্কতা: আপনার SAFE জোনের ভেতরে ${count}টি ঘোস্ট ঘর পাওয়া গেছে (কমলা রঙে চিহ্নিত)। এগুলো ব্লক করতে SAFE জোনটি অন্য পরিষ্কার কোণায় সরিয়ে নিন।"
+    },
     scanNoneFoundBody = "স্ক্যান চলাকালীন কোনো অবাঞ্ছিত টাচ পাওয়া যায়নি।",
     applyToGridBtn = "ব্লক ম্যাপে যোগ করুন",
+    moveSafeZoneBtn = "SAFE জোন সরান",
+    chooseSafeCornerTitle = "SAFE জোন সরান",
+    chooseSafeCornerHint = { suggested -> "একটি পরিষ্কার কোণা বেছে নিন (প্রস্তাবিত: $suggested):" },
+    safeZoneMovedMsg = { corner -> "SAFE জোন $corner কোণায় সরানো হয়েছে। আবার পরীক্ষা করতে স্ক্যান শুরু করুন।" },
     discardBtn = "বাতিল",
     swipeTestTitle = "ম্যানুয়াল সোয়াইপ টেস্ট",
     swipeTestInstruction = "স্ক্রিনের সব ভালো জায়গায় আঙুল ঘষুন। যেসব ঘরে সাড়া মিলবে না সেগুলো ডেড হিসেবে চিহ্নিত হবে।",
@@ -243,8 +336,8 @@ val BengaliStrings = AppStrings(
     flipControlsBtn = "বার সরান",
     backBtn = "পেছনে",
     capReachedWarning = { max -> "৪০% সুরক্ষা সীমা পূর্ণ হয়েছে (সর্বোচ্চ $max ঘর)" },
-    safeCornerProtectedMsg = "জরুরি ডান-নিচের কোণা ব্লক করা যাবে না",
-    safeCornerBadge = "নিরাপদ",
+    safeCornerProtectedMsg = "SAFE জোন ব্লক করা যাবে না — এই কোণা ব্লক করতে সেটিংস থেকে এটি সরিয়ে নিন",
+    safeCornerBadge = "SAFE",
     savedToastMsg = "ব্লক ম্যাপ সংরক্ষিত হয়েছে",
     noZonesToBlockWarning = "প্রথমে অন্তত ১টি ঘর বাছাই বা ডিটেক্ট করুন",
     clearConfirmTitle = "সব ব্লক করা ঘর মুছে ফেলবেন?",
@@ -255,8 +348,7 @@ val BengaliStrings = AppStrings(
     notifTitleTest = "১০ সেকেন্ডের সেফটি টেস্ট চালু",
     notifBodyActive = { count, pct -> "${count}টি জোন ব্লক হচ্ছে (স্ক্রিনের $pct%)" },
     notifBodyTest = { sec -> "${sec} সেকেন্ড পর স্বয়ংক্রিয়ভাবে বন্ধ হবে" },
-    notifActionPause = "ব্লকিং থামান",
-    rebootNoteBanner = "রিবুট সুরক্ষিত: ফোন রিস্টার্ট হলে ব্লকিং বন্ধ থাকবে, এখান থেকে আবার চালু করতে হবে।"
+    notifActionPause = "ব্লকিং থামান"
 )
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

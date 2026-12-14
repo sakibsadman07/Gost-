@@ -33,9 +33,11 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Radar
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
@@ -58,12 +60,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.StoredBlockerConfig
 import com.example.model.GridConfig
+import com.example.model.SafeZoneConfig
 import com.example.service.BlockerRuntimeStatus
 import com.example.ui.i18n.AppLanguage
 import com.example.ui.i18n.LocalAppStrings
@@ -71,7 +75,6 @@ import com.example.ui.theme.DeepCanvas
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.GhostRed
 import com.example.ui.theme.GuardEmerald
-import com.example.ui.theme.GuardEmeraldContainer
 import com.example.ui.theme.SafetyAmber
 import com.example.ui.theme.SafetyAmberContainer
 import com.example.ui.theme.SlateOutline
@@ -91,6 +94,7 @@ fun DashboardScreen(
     onOpenGhostScan: () -> Unit,
     onOpenSwipeTest: () -> Unit,
     onOpenGridEditor: () -> Unit,
+    onOpenSettings: () -> Unit,
     onToggleOverlayTint: (Boolean) -> Unit,
     onOpenPermissionGuide: () -> Unit,
     modifier: Modifier = Modifier
@@ -130,7 +134,7 @@ fun DashboardScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Top Brand & Bilingual Toggle Row
+            // Top Brand, Settings & Bilingual Toggle Row
             item {
                 Row(
                     modifier = Modifier
@@ -173,23 +177,39 @@ fun DashboardScreen(
 
                     Spacer(modifier = Modifier.width(8.dp))
 
-                    FilledTonalButton(
-                        onClick = onToggleLanguage,
-                        modifier = Modifier
-                            .height(48.dp)
-                            .testTag("language_toggle_button"),
-                        contentPadding = PaddingValues(horizontal = 14.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Translate,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = if (config.language == AppLanguage.ENGLISH) "বাংলা" else "EN",
-                            style = MaterialTheme.typography.labelLarge
-                        )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(
+                            onClick = onOpenSettings,
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("top_settings_button"),
+                            contentPadding = PaddingValues(horizontal = 12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Settings,
+                                contentDescription = strings.settingsBtn,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        FilledTonalButton(
+                            onClick = onToggleLanguage,
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("language_toggle_button"),
+                            contentPadding = PaddingValues(horizontal = 14.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Translate,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (config.language == AppLanguage.ENGLISH) "বাংলা" else "EN",
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
                     }
                 }
             }
@@ -308,9 +328,9 @@ fun DashboardScreen(
 
                             Spacer(modifier = Modifier.width(14.dp))
 
-                            // Live Miniature Screen Map Preview
                             MiniGridThumbnail(
                                 blockedCells = config.blockedCells,
+                                safeZone = config.safeZone,
                                 modifier = Modifier
                                     .width(58.dp)
                                     .aspectRatio(12f / 24f)
@@ -320,7 +340,6 @@ fun DashboardScreen(
                             )
                         }
 
-                        // Large Primary Toggle Button
                         Button(
                             onClick = {
                                 if (runtimeStatus.isRunning) onPauseBlocking() else onEnableBlocking()
@@ -352,7 +371,6 @@ fun DashboardScreen(
                             )
                         }
 
-                        // 10s Safe Test Mode Button
                         OutlinedButton(
                             onClick = onTestBlocking,
                             enabled = !runtimeStatus.isRunning,
@@ -385,7 +403,7 @@ fun DashboardScreen(
                 }
             }
 
-            // Three Large Diagnostic & Grid Editing Action Cards
+            // Large Diagnostic, Grid Editing & SAFE Zone Settings Cards
             item {
                 Column(
                     modifier = Modifier
@@ -418,6 +436,15 @@ fun DashboardScreen(
                         subtitle = strings.editGridSubtitle,
                         testTag = "open_grid_editor_button",
                         onClick = onOpenGridEditor
+                    )
+
+                    BigActionCard(
+                        icon = Icons.Filled.Tune,
+                        iconTint = SafetyAmber,
+                        title = strings.settingsBtn,
+                        subtitle = "${strings.cornerLabel(config.safeZone.corner)} · ${strings.sizeLabel(config.safeZone.size)}",
+                        testTag = "open_settings_button",
+                        onClick = onOpenSettings
                     )
                 }
             }
@@ -507,7 +534,7 @@ fun DashboardScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = "• ${strings.safetyRuleCorner}",
+                            text = "• ${strings.safetyRuleCorner(strings.cornerLabel(config.safeZone.corner), strings.sizeLabel(config.safeZone.size))}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -587,6 +614,7 @@ private fun BigActionCard(
 @Composable
 private fun MiniGridThumbnail(
     blockedCells: Set<Int>,
+    safeZone: SafeZoneConfig,
     modifier: Modifier = Modifier
 ) {
     Canvas(modifier = modifier) {
@@ -603,24 +631,18 @@ private fun MiniGridThumbnail(
             )
         }
 
-        // Emergency corner indicator
-        val safeLeft = (GridConfig.COLS - GridConfig.EMERGENCY_CORNER_COLS) * cw
-        val safeTop = (GridConfig.ROWS - GridConfig.EMERGENCY_CORNER_ROWS) * ch
+        val safeRect = GridConfig.safeZoneRect(safeZone)
         drawRect(
-            color = ElectricCyan.copy(alpha = 0.6f),
-            topLeft = Offset(safeLeft, safeTop),
-            size = Size(
-                GridConfig.EMERGENCY_CORNER_COLS * cw,
-                GridConfig.EMERGENCY_CORNER_ROWS * ch
-            )
+            color = ElectricCyan.copy(alpha = 0.65f),
+            topLeft = Offset(safeRect.startCol * cw, safeRect.startRow * ch),
+            size = Size(safeRect.colSpan * cw, safeRect.rowSpan * ch)
         )
 
-        // Subtle outer border
         drawRect(
             color = SlateOutline,
             topLeft = Offset.Zero,
             size = size,
-            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx())
+            style = Stroke(width = 1.5.dp.toPx())
         )
     }
 }

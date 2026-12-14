@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.example.model.GridConfig
+import com.example.model.SafeZoneConfig
 import com.example.ui.components.CellVisualState
 import com.example.ui.components.GridOverlayCanvas
 import com.example.ui.i18n.LocalAppStrings
@@ -58,6 +59,7 @@ import com.example.ui.theme.SlateSurface
 
 @Composable
 fun ManualSwipeTestScreen(
+    safeZone: SafeZoneConfig,
     onAddDeadZones: (Set<Int>) -> Unit,
     onOpenInEditor: (Set<Int>) -> Unit,
     onBack: () -> Unit
@@ -77,17 +79,16 @@ fun ManualSwipeTestScreen(
         map
     }
 
-    val testableTotal = GridConfig.TOTAL_CELLS -
-        (GridConfig.EMERGENCY_CORNER_ROWS * GridConfig.EMERGENCY_CORNER_COLS)
+    val testableTotal = GridConfig.TOTAL_CELLS - safeZone.cellCount
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(DeepCanvas)
             .onSizeChanged { canvasSize = it }
-            .pointerInput(canvasSize, deadCandidateCells) {
+            .pointerInput(canvasSize, deadCandidateCells, safeZone) {
                 if (deadCandidateCells != null) return@pointerInput
-                var lastPosMap = mutableMapOf<Long, Offset>()
+                val lastPosMap = mutableMapOf<Long, Offset>()
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent()
@@ -105,7 +106,7 @@ fun ManualSwipeTestScreen(
                                     h
                                 )
                                 cells.forEach { idx ->
-                                    if (!GridConfig.isEmergencySafeIndex(idx)) {
+                                    if (!GridConfig.isEmergencySafeIndex(idx, safeZone)) {
                                         responsiveCells[idx] = true
                                     }
                                 }
@@ -121,11 +122,11 @@ fun ManualSwipeTestScreen(
     ) {
         GridOverlayCanvas(
             cellStates = visualStates,
+            safeZone = safeZone,
             safeCornerLabel = strings.safeCornerBadge,
             livePreviewMode = false
         )
 
-        // Docked control bar (can flip top <-> bottom so broken half doesn't block controls)
         if (deadCandidateCells == null) {
             Card(
                 modifier = Modifier
@@ -209,7 +210,7 @@ fun ManualSwipeTestScreen(
                         Button(
                             onClick = {
                                 val dead = (0 until GridConfig.TOTAL_CELLS).filter { idx ->
-                                    !GridConfig.isEmergencySafeIndex(idx) && idx !in responsiveCells
+                                    !GridConfig.isEmergencySafeIndex(idx, safeZone) && idx !in responsiveCells
                                 }.toSet()
                                 deadCandidateCells = dead
                             },

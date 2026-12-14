@@ -1,6 +1,9 @@
 package com.example
 
 import com.example.model.GridConfig
+import com.example.model.SafeZoneConfig
+import com.example.model.SafeZoneCorner
+import com.example.model.SafeZoneSize
 import com.example.model.ToggleResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,21 +20,41 @@ class GridConfigTest {
     }
 
     @Test
-    fun `emergency bottom right corner cannot be toggled or sanitized into blocked set`() {
-        val cornerCells = listOf(
-            GridConfig.cellIndex(22, 10),
-            GridConfig.cellIndex(22, 11),
-            GridConfig.cellIndex(23, 10),
-            GridConfig.cellIndex(23, 11)
+    fun `configurable safe zone sizes and corners protect exact cells`() {
+        val topLeftLarge = SafeZoneConfig(size = SafeZoneSize.LARGE, corner = SafeZoneCorner.TOP_LEFT)
+        val rect = GridConfig.safeZoneRect(topLeftLarge)
+        assertEquals(0, rect.startRow)
+        assertEquals(0, rect.startCol)
+        assertEquals(3, rect.endRowInclusive)
+        assertEquals(3, rect.endColInclusive)
+
+        val protectedIdx = GridConfig.cellIndex(3, 3)
+        assertTrue(GridConfig.isEmergencySafeIndex(protectedIdx, topLeftLarge))
+        assertEquals(
+            ToggleResult.EmergencyCornerProtected,
+            GridConfig.tryToggleCell(emptySet(), protectedIdx, topLeftLarge)
         )
-        for (idx in cornerCells) {
-            assertEquals(
-                ToggleResult.EmergencyCornerProtected,
-                GridConfig.tryToggleCell(emptySet(), idx)
-            )
-        }
-        val sanitized = GridConfig.sanitizeBlockedCells(cornerCells + 0 + 1)
-        assertEquals(setOf(0, 1), sanitized)
+
+        // Old bottom-right corner is now blockable when SAFE zone moved to top-left
+        val bottomRightIdx = GridConfig.cellIndex(23, 11)
+        assertFalse(GridConfig.isEmergencySafeIndex(bottomRightIdx, topLeftLarge))
+        val toggle = GridConfig.tryToggleCell(emptySet(), bottomRightIdx, topLeftLarge)
+        assertTrue(toggle is ToggleResult.Updated && bottomRightIdx in toggle.cells)
+    }
+
+    @Test
+    fun `findCleanestCorner avoids corner containing ghost hits`() {
+        val ghostHits = setOf(
+            GridConfig.cellIndex(23, 11), // bottom-right
+            GridConfig.cellIndex(23, 0),  // bottom-left
+            GridConfig.cellIndex(0, 11)   // top-right
+        )
+        val cleanest = GridConfig.findCleanestCorner(
+            ghostCells = ghostHits,
+            size = SafeZoneSize.SMALL,
+            currentCorner = SafeZoneCorner.BOTTOM_RIGHT
+        )
+        assertEquals(SafeZoneCorner.TOP_LEFT, cleanest)
     }
 
     @Test
