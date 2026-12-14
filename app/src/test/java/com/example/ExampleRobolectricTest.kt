@@ -7,7 +7,6 @@ import com.example.model.GridConfig
 import com.example.ui.i18n.AppLanguage
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,8 +29,7 @@ class ExampleRobolectricTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val repo = BlockMapRepository(context)
 
-        val emergencyIdx = GridConfig.cellIndex(GridConfig.ROWS - 1, GridConfig.COLS - 1)
-        val candidate = (0..150).toSet() + emergencyIdx
+        val candidate = (0..150).toSet()
 
         repo.saveBlockedCells(candidate)
         repo.setLanguage(AppLanguage.BENGALI)
@@ -39,7 +37,6 @@ class ExampleRobolectricTest {
 
         val loaded = repo.getCurrentConfig()
         assertEquals(GridConfig.MAX_BLOCKED_CELLS, loaded.blockedCells.size)
-        assertFalse(emergencyIdx in loaded.blockedCells)
         assertEquals(AppLanguage.BENGALI, loaded.language)
         assertTrue(loaded.showOverlayTint)
     }

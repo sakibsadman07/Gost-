@@ -26,7 +26,6 @@ import com.example.R
 import com.example.data.BlockMapRepository
 import com.example.data.StoredBlockerConfig
 import com.example.model.GridConfig
-import com.example.model.SafeZoneConfig
 import com.example.ui.i18n.AppLanguage
 import com.example.ui.i18n.stringsFor
 import kotlinx.coroutines.CoroutineScope
@@ -110,14 +109,14 @@ class TouchBlockerService : Service() {
         activeOperationJob = serviceScope.launch {
             val config = repository.getCurrentConfig()
             currentConfig = config
-            val safeCells = GridConfig.sanitizeBlockedCells(config.blockedCells, config.safeZone)
+            val safeCells = GridConfig.sanitizeBlockedCells(config.blockedCells)
 
             if (safeCells.isEmpty()) {
                 stopBlockingAndSelf()
                 return@launch
             }
 
-            rebuildOverlayViews(safeCells, config.showOverlayTint, config.safeZone)
+            rebuildOverlayViews(safeCells, config.showOverlayTint)
 
             if (testMode) {
                 startTestCountdown(config.language, safeCells.size)
@@ -170,15 +169,14 @@ class TouchBlockerService : Service() {
     @SuppressLint("ClickableViewAccessibility")
     private fun rebuildOverlayViews(
         blockedCells: Set<Int>,
-        showTint: Boolean,
-        safeZone: SafeZoneConfig
+        showTint: Boolean
     ) {
         removeAllOverlayViews()
 
         val (screenWidth, screenHeight) = getScreenDimensionsPx()
         if (screenWidth <= 0 || screenHeight <= 0) return
 
-        val rects = GridConfig.mergeCellsIntoRects(blockedCells, safeZone)
+        val rects = GridConfig.mergeCellsIntoRects(blockedCells)
         val overlayColor = if (showTint) Color.argb(42, 255, 59, 92) else Color.TRANSPARENT
 
         for (rect in rects) {
@@ -259,7 +257,7 @@ class TouchBlockerService : Service() {
         super.onConfigurationChanged(newConfig)
         val config = currentConfig ?: return
         if (BlockerRuntimeState.status.value.isRunning) {
-            rebuildOverlayViews(config.blockedCells, config.showOverlayTint, config.safeZone)
+            rebuildOverlayViews(config.blockedCells, config.showOverlayTint)
         }
     }
 

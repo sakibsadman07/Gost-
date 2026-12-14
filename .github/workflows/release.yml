@@ -2,6 +2,9 @@ name: Build and Release APK
 
 on:
   push:
+    branches:
+      - main
+      - master
     tags:
       - 'v*'
   workflow_dispatch:
@@ -55,13 +58,13 @@ jobs:
           elif [ -n "${{ inputs.tag_name }}" ]; then
             RAW_TAG="${{ inputs.tag_name }}"
           else
-            RAW_TAG="v0.0.${{ github.run_number }}"
+            RAW_TAG="v1.0.${{ github.run_number }}"
           fi
 
           # Strip whitespace and invalid ref characters so GitHub Release API always gets a valid tag_name
           TAG=$(printf '%s' "$RAW_TAG" | tr -d '[:space:]' | sed 's/[^A-Za-z0-9._-]/-/g')
           if [ -z "$TAG" ]; then
-            TAG="v0.0.${{ github.run_number }}"
+            TAG="v1.0.${{ github.run_number }}"
           fi
 
           echo "Using release tag: $TAG"
@@ -112,7 +115,7 @@ jobs:
         if: always()
         run: rm -f my-upload-key.jks debug.keystore
 
-      - name: Ensure git tag exists for manual runs
+      - name: Ensure git tag exists for branch or manual runs
         if: github.ref_type != 'tag'
         run: |
           if [ -z "$(git ls-remote --tags origin "refs/tags/${RELEASE_TAG}")" ]; then

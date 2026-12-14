@@ -112,12 +112,8 @@ class MainActivity : ComponentActivity() {
 
                             AppScreen.GHOST_SCAN -> {
                                 GhostDetectionScreen(
-                                    safeZone = config.safeZone,
                                     onApplyDetected = { detected ->
                                         vm.applyDetectedCellsToEditor(detected)
-                                    },
-                                    onMoveSafeZone = { newCorner ->
-                                        vm.updateSafeZoneCorner(newCorner, showToast = true)
                                     },
                                     onBack = vm::navigateBackToDashboard
                                 )
@@ -125,7 +121,6 @@ class MainActivity : ComponentActivity() {
 
                             AppScreen.MANUAL_SWIPE_TEST -> {
                                 ManualSwipeTestScreen(
-                                    safeZone = config.safeZone,
                                     onAddDeadZones = { dead ->
                                         vm.applyDetectedCellsToEditor(dead)
                                     },
@@ -139,11 +134,7 @@ class MainActivity : ComponentActivity() {
                             AppScreen.GRID_EDITOR -> {
                                 GridEditorScreen(
                                     draftCells = draftCells,
-                                    safeZone = config.safeZone,
                                     onToggleCell = vm::toggleDraftCell,
-                                    onMoveSafeZone = { newCorner ->
-                                        vm.updateSafeZoneCorner(newCorner, showToast = true)
-                                    },
                                     onAutoDetect = { vm.navigateTo(AppScreen.GHOST_SCAN) },
                                     onClearAll = vm::clearDraftCells,
                                     onSave = vm::saveDraftCells,
@@ -154,10 +145,6 @@ class MainActivity : ComponentActivity() {
                             AppScreen.SETTINGS -> {
                                 SettingsScreen(
                                     config = config,
-                                    onSelectSafeZoneSize = vm::updateSafeZoneSize,
-                                    onSelectSafeZoneCorner = { corner ->
-                                        vm.updateSafeZoneCorner(corner, showToast = false)
-                                    },
                                     onToggleOverlayTint = vm::setShowOverlayTint,
                                     onToggleLanguage = vm::toggleLanguage,
                                     onOpenPermissionGuide = vm::openPermissionGuide,

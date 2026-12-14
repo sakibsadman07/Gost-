@@ -48,7 +48,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.example.model.GridConfig
-import com.example.model.SafeZoneConfig
 import com.example.ui.components.CellVisualState
 import com.example.ui.components.GridOverlayCanvas
 import com.example.ui.i18n.LocalAppStrings
@@ -59,7 +58,6 @@ import com.example.ui.theme.SlateSurface
 
 @Composable
 fun ManualSwipeTestScreen(
-    safeZone: SafeZoneConfig,
     onAddDeadZones: (Set<Int>) -> Unit,
     onOpenInEditor: (Set<Int>) -> Unit,
     onBack: () -> Unit
@@ -79,14 +77,12 @@ fun ManualSwipeTestScreen(
         map
     }
 
-    val testableTotal = GridConfig.TOTAL_CELLS - safeZone.cellCount
-
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(DeepCanvas)
             .onSizeChanged { canvasSize = it }
-            .pointerInput(canvasSize, deadCandidateCells, safeZone) {
+            .pointerInput(canvasSize, deadCandidateCells) {
                 if (deadCandidateCells != null) return@pointerInput
                 val lastPosMap = mutableMapOf<Long, Offset>()
                 awaitPointerEventScope {
@@ -106,9 +102,7 @@ fun ManualSwipeTestScreen(
                                     h
                                 )
                                 cells.forEach { idx ->
-                                    if (!GridConfig.isEmergencySafeIndex(idx, safeZone)) {
-                                        responsiveCells[idx] = true
-                                    }
+                                    responsiveCells[idx] = true
                                 }
                                 lastPosMap[change.id.value] = change.position
                                 change.consume()
@@ -122,8 +116,6 @@ fun ManualSwipeTestScreen(
     ) {
         GridOverlayCanvas(
             cellStates = visualStates,
-            safeZone = safeZone,
-            safeCornerLabel = strings.safeCornerBadge,
             livePreviewMode = false
         )
 
@@ -169,7 +161,7 @@ fun ManualSwipeTestScreen(
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = strings.swipeResponsiveCount(responsiveCells.size, testableTotal),
+                                    text = strings.swipeResponsiveCount(responsiveCells.size, GridConfig.TOTAL_CELLS),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = GuardEmerald
                                 )
@@ -210,7 +202,7 @@ fun ManualSwipeTestScreen(
                         Button(
                             onClick = {
                                 val dead = (0 until GridConfig.TOTAL_CELLS).filter { idx ->
-                                    !GridConfig.isEmergencySafeIndex(idx, safeZone) && idx !in responsiveCells
+                                    idx !in responsiveCells
                                 }.toSet()
                                 deadCandidateCells = dead
                             },

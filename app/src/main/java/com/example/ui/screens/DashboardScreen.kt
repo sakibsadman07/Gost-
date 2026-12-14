@@ -37,7 +37,6 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
@@ -67,7 +66,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.StoredBlockerConfig
 import com.example.model.GridConfig
-import com.example.model.SafeZoneConfig
 import com.example.service.BlockerRuntimeStatus
 import com.example.ui.i18n.AppLanguage
 import com.example.ui.i18n.LocalAppStrings
@@ -134,7 +132,6 @@ fun DashboardScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Top Brand, Settings & Bilingual Toggle Row
             item {
                 Row(
                     modifier = Modifier
@@ -214,7 +211,6 @@ fun DashboardScreen(
                 }
             }
 
-            // Missing Overlay Permission Banner
             if (!hasOverlayPermission) {
                 item {
                     Card(
@@ -262,7 +258,6 @@ fun DashboardScreen(
                 }
             }
 
-            // Hero Protection Status Card + Oversized Primary Buttons
             item {
                 Card(
                     modifier = Modifier
@@ -330,7 +325,6 @@ fun DashboardScreen(
 
                             MiniGridThumbnail(
                                 blockedCells = config.blockedCells,
-                                safeZone = config.safeZone,
                                 modifier = Modifier
                                     .width(58.dp)
                                     .aspectRatio(12f / 24f)
@@ -403,7 +397,6 @@ fun DashboardScreen(
                 }
             }
 
-            // Large Diagnostic, Grid Editing & SAFE Zone Settings Cards
             item {
                 Column(
                     modifier = Modifier
@@ -439,17 +432,16 @@ fun DashboardScreen(
                     )
 
                     BigActionCard(
-                        icon = Icons.Filled.Tune,
+                        icon = Icons.Filled.Settings,
                         iconTint = SafetyAmber,
                         title = strings.settingsBtn,
-                        subtitle = "${strings.cornerLabel(config.safeZone.corner)} · ${strings.sizeLabel(config.safeZone.size)}",
+                        subtitle = strings.settingsSubtitle,
                         testTag = "open_settings_button",
                         onClick = onOpenSettings
                     )
                 }
             }
 
-            // Overlay Visual Tint Toggle & Permission Setup Shortcut
             item {
                 Card(
                     modifier = Modifier
@@ -503,7 +495,6 @@ fun DashboardScreen(
                 }
             }
 
-            // Built-in Safety & Reboot Policy Card
             item {
                 Card(
                     modifier = Modifier
@@ -534,7 +525,7 @@ fun DashboardScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = "• ${strings.safetyRuleCorner(strings.cornerLabel(config.safeZone.corner), strings.sizeLabel(config.safeZone.size))}",
+                            text = "• ${strings.safetyRuleTestMode}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -614,7 +605,6 @@ private fun BigActionCard(
 @Composable
 private fun MiniGridThumbnail(
     blockedCells: Set<Int>,
-    safeZone: SafeZoneConfig,
     modifier: Modifier = Modifier
 ) {
     Canvas(modifier = modifier) {
@@ -630,13 +620,6 @@ private fun MiniGridThumbnail(
                 size = Size(cw.coerceAtLeast(1f), ch.coerceAtLeast(1f))
             )
         }
-
-        val safeRect = GridConfig.safeZoneRect(safeZone)
-        drawRect(
-            color = ElectricCyan.copy(alpha = 0.65f),
-            topLeft = Offset(safeRect.startCol * cw, safeRect.startRow * ch),
-            size = Size(safeRect.colSpan * cw, safeRect.rowSpan * ch)
-        )
 
         drawRect(
             color = SlateOutline,

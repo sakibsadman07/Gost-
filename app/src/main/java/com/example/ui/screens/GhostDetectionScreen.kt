@@ -21,11 +21,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -36,7 +34,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,7 +45,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -59,8 +55,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.example.model.GridConfig
-import com.example.model.SafeZoneConfig
-import com.example.model.SafeZoneCorner
 import com.example.ui.components.CellVisualState
 import com.example.ui.components.GridOverlayCanvas
 import com.example.ui.i18n.LocalAppStrings
@@ -76,13 +70,9 @@ private enum class GhostScanPhase {
     FINISHED
 }
 
-private val WarningOrange = Color(0xFFFF9100)
-
 @Composable
 fun GhostDetectionScreen(
-    safeZone: SafeZoneConfig,
     onApplyDetected: (Set<Int>) -> Unit,
-    onMoveSafeZone: (SafeZoneCorner) -> Unit,
     onBack: () -> Unit
 ) {
     val strings = LocalAppStrings.current
@@ -94,7 +84,6 @@ fun GhostDetectionScreen(
     var totalEvents by remember { mutableIntStateOf(0) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var stopButtonBounds by remember { mutableStateOf(Rect.Zero) }
-    var showMoveCornerDialog by remember { mutableStateOf(false) }
 
     val cellHits = remember { mutableStateMapOf<Int, Int>() }
 
@@ -123,18 +112,8 @@ fun GhostDetectionScreen(
         }
     }
 
-    // Separate ghost hits inside SAFE zone (orange warning) vs outside SAFE zone (red blockable)
-    val safeZoneWarningHits = cellHits.keys.filter { GridConfig.isEmergencySafeIndex(it, safeZone) }
-    val blockableHits = cellHits.keys.filter { !GridConfig.isEmergencySafeIndex(it, safeZone) }
-
-    val visualStates = remember(cellHits.toMap(), safeZone) {
-        cellHits.keys.associateWith { idx ->
-            if (GridConfig.isEmergencySafeIndex(idx, safeZone)) {
-                CellVisualState.SAFE_ZONE_GHOST_WARNING
-            } else {
-                CellVisualState.BLOCKED
-            }
-        }
+    val visualStates = remember(cellHits.toMap()) {
+        cellHits.keys.associateWith { CellVisualState.BLOCKED }
     }
 
     Box(
@@ -151,15 +130,13 @@ fun GhostDetectionScreen(
                             val w = canvasSize.width.toFloat()
                             val h = canvasSize.height.toFloat()
                             event.changes.forEach { change ->
-                                val isStopButtonTap = stopButtonBounds.contains(change.position)
-                                if (!isStopButtonTap) {
+                                if (!stopButtonBounds.contains(change.position)) {
                                     val idx = GridConfig.pointToCellIndex(
                                         change.position.x,
                                         change.position.y,
                                         w,
                                         h
                                     )
-                                    // Record ALL cells including SAFE zone cells so orange warnings show up
                                     if (idx != null) {
                                         cellHits[idx] = (cellHits[idx] ?: 0) + 1
                                         totalEvents++
@@ -174,22 +151,15 @@ fun GhostDetectionScreen(
     ) {
         GridOverlayCanvas(
             cellStates = visualStates,
-            safeZone = safeZone,
             hitCounts = cellHits,
-            safeCornerLabel = strings.safeCornerBadge,
             livePreviewMode = false
         )
 
-        // Top HUD card during READY / PREP / SCANNING
         if (phase != GhostScanPhase.FINISHED) {
-            // Place HUD at bottom if SAFE zone is at top so SAFE zone stays unobstructed during scan
-            val hudAtBottom = safeZone.corner == SafeZoneCorner.TOP_LEFT ||
-                safeZone.corner == SafeZoneCorner.TOP_RIGHT
-
             Card(
                 modifier = Modifier
-                    .align(if (hudAtBottom) Alignment.BottomCenter else Alignment.TopCenter)
-                    .windowInsetsPadding(if (hudAtBottom) WindowInsets.navigationBars else WindowInsets.statusBars)
+                    .align(Alignment.TopCenter)
+                    .windowInsetsPadding(WindowInsets.statusBars)
                     .padding(16.dp)
                     .widthIn(max = 520.dp)
                     .fillMaxWidth(),
@@ -247,19 +217,6 @@ fun GhostDetectionScreen(
                                     style = MaterialTheme.typography.labelLarge
                                 )
                             }
-                            OutlinedButton(
-                                onClick = { showMoveCornerDialog = true },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(50.dp)
-                                    .testTag("ready_move_safe_zone_button")
-                            ) {
-                                Icon(Icons.Filled.OpenWith, contentDescription = null)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "${strings.moveSafeZoneBtn} (${strings.cornerLabel(safeZone.corner)})"
-                                )
-                            }
                         }
 
                         GhostScanPhase.PREP -> {
@@ -291,17 +248,9 @@ fun GhostDetectionScreen(
                                 color = GhostRed
                             )
                             Text(
-                                text = strings.ghostHitsCounter(
-                                    blockableHits.size,
-                                    safeZoneWarningHits.size,
-                                    totalEvents
-                                ),
+                                text = strings.ghostHitsCounter(cellHits.size, totalEvents),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (safeZoneWarningHits.isNotEmpty()) {
-                                    WarningOrange
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             OutlinedButton(
                                 onClick = { phase = GhostScanPhase.FINISHED },
@@ -323,7 +272,6 @@ fun GhostDetectionScreen(
             }
         }
 
-        // Result modal card when scan finishes
         if (phase == GhostScanPhase.FINISHED) {
             Card(
                 modifier = Modifier
@@ -336,17 +284,13 @@ fun GhostDetectionScreen(
             ) {
                 Column(
                     modifier = Modifier.padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = if (cellHits.isNotEmpty()) Icons.Filled.Warning else Icons.Filled.CheckCircle,
                             contentDescription = null,
-                            tint = when {
-                                safeZoneWarningHits.isNotEmpty() -> WarningOrange
-                                blockableHits.isNotEmpty() -> GhostRed
-                                else -> MaterialTheme.colorScheme.secondary
-                            },
+                            tint = if (cellHits.isNotEmpty()) GhostRed else MaterialTheme.colorScheme.secondary,
                             modifier = Modifier.size(32.dp)
                         )
                         Spacer(modifier = Modifier.width(12.dp))
@@ -357,61 +301,17 @@ fun GhostDetectionScreen(
                     }
 
                     Text(
-                        text = if (cellHits.isEmpty()) {
-                            strings.scanNoneFoundBody
+                        text = if (cellHits.isNotEmpty()) {
+                            strings.scanCompleteBody(cellHits.size)
                         } else {
-                            strings.scanCompleteBody(blockableHits.size)
+                            strings.scanNoneFoundBody
                         },
                         style = MaterialTheme.typography.bodyLarge
                     )
 
-                    if (safeZoneWarningHits.isNotEmpty()) {
-                        Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = WarningOrange.copy(alpha = 0.16f)
-                            )
-                        ) {
-                            Text(
-                                text = strings.scanSafeZoneWarningBody(safeZoneWarningHits.size),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Color(0xFFFFD180),
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.padding(12.dp)
-                            )
-                        }
-                    }
-
-                    // Prominent "Move SAFE zone" button so user can relocate away from ghost touches and re-test
-                    FilledTonalButton(
-                        onClick = { showMoveCornerDialog = true },
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = if (safeZoneWarningHits.isNotEmpty()) {
-                                WarningOrange
-                            } else {
-                                MaterialTheme.colorScheme.secondaryContainer
-                            },
-                            contentColor = if (safeZoneWarningHits.isNotEmpty()) {
-                                Color(0xFF261200)
-                            } else {
-                                MaterialTheme.colorScheme.onSecondaryContainer
-                            }
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(54.dp)
-                            .testTag("move_safe_zone_button")
-                    ) {
-                        Icon(Icons.Filled.OpenWith, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = strings.moveSafeZoneBtn,
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
-
-                    if (blockableHits.isNotEmpty()) {
+                    if (cellHits.isNotEmpty()) {
                         Button(
-                            onClick = { onApplyDetected(blockableHits.toSet()) },
+                            onClick = { onApplyDetected(cellHits.keys.toSet()) },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = GhostRed,
                                 contentColor = MaterialTheme.colorScheme.onError
@@ -454,60 +354,5 @@ fun GhostDetectionScreen(
                 }
             }
         }
-    }
-
-    if (showMoveCornerDialog) {
-        val cleanestCorner = remember(cellHits.keys.toSet(), safeZone) {
-            GridConfig.findCleanestCorner(cellHits.keys, safeZone.size, safeZone.corner)
-        }
-        AlertDialog(
-            onDismissRequest = { showMoveCornerDialog = false },
-            title = { Text(strings.chooseSafeCornerTitle) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = strings.chooseSafeCornerHint(strings.cornerLabel(cleanestCorner)),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    SafeZoneCorner.entries.forEach { corner ->
-                        val isCurrent = corner == safeZone.corner
-                        val isRecommended = corner == cleanestCorner
-                        val cornerHits = cellHits.keys.count {
-                            GridConfig.isEmergencySafeIndex(
-                                it,
-                                safeZone.copy(corner = corner)
-                            )
-                        }
-                        FilledTonalButton(
-                            onClick = {
-                                showMoveCornerDialog = false
-                                onMoveSafeZone(corner)
-                                cellHits.clear()
-                                totalEvents = 0
-                                phase = GhostScanPhase.READY
-                            },
-                            enabled = !isCurrent,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp)
-                                .testTag("pick_corner_${corner.name.lowercase()}")
-                        ) {
-                            val badge = buildString {
-                                append(strings.cornerLabel(corner))
-                                if (cornerHits > 0) append(" ($cornerHits)")
-                                else if (isRecommended) append(" ★")
-                            }
-                            Text(badge)
-                        }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showMoveCornerDialog = false }) {
-                    Text(strings.cancelBtn)
-                }
-            }
-        )
     }
 }
