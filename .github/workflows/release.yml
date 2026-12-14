@@ -1,0 +1,113 @@
+name: Build and Release APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Release tag name for manual run (e.g. v1.0.0)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle with caching
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Ensure debug keystore exists for Gradle signingConfig
+        run: |
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Determine release tag
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            TAG="${{ github.ref_name }}"
+          elif [ -n "${{ inputs.tag_name }}" ]; then
+            TAG="${{ inputs.tag_name }}"
+          else
+            TAG="v0.0.${{ github.run_number }}"
+          fi
+          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK (or fallback to debug APK)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          mkdir -p dist
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "Release signing secrets detected. Building signed release APK..."
+            echo "$KEYSTORE_BASE64" | base64 --decode > my-upload-key.jks
+
+            if [ -n "$KEY_ALIAS" ] && [ "$KEY_ALIAS" != "upload" ]; then
+              keytool -changealias \
+                -alias "$KEY_ALIAS" \
+                -destalias "upload" \
+                -keystore my-upload-key.jks \
+                -storepass "$KEYSTORE_PASSWORD" \
+                -keypass "$KEY_PASSWORD"
+            fi
+
+            export KEYSTORE_PATH="${{ github.workspace }}/my-upload-key.jks"
+            export STORE_PASSWORD="$KEYSTORE_PASSWORD"
+            export KEY_PASSWORD="$KEY_PASSWORD"
+
+            ./gradlew assembleRelease
+            APK_SRC=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          else
+            echo "Signing secrets missing. Falling back to debug APK..."
+            ./gradlew assembleDebug
+            APK_SRC=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          fi
+
+          if [ -z "$APK_SRC" ] || [ ! -f "$APK_SRC" ]; then
+            echo "Error: Built APK not found."
+            exit 1
+          fi
+
+          cp "$APK_SRC" "dist/GhostTouchBlocker-${RELEASE_TAG}.apk"
+          echo "Packaged dist/GhostTouchBlocker-${RELEASE_TAG}.apk"
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f my-upload-key.jks debug.keystore
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: Ghost Touch Blocker ${{ env.RELEASE_TAG }}
+          files: dist/GhostTouchBlocker-${{ env.RELEASE_TAG }}.apk
+          generate_release_notes: true

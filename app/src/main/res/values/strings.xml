@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Ghost Touch Blocker</string>
+    <string name="notification_channel_name">Touch Blocker Service</string>
+    <string name="notification_channel_description">Keeps damaged display touch-blocking overlays active</string>
+    <string name="notification_title_active">Ghost Touch Blocker Active</string>
+    <string name="notification_title_test">10s Safety Test Active</string>
+    <string name="notification_body_active">Blocking %1$d zones (%2$s%% of screen)</string>
+    <string name="notification_body_test">Auto-stopping in %1$d seconds</string>
+    <string name="notification_action_pause">Pause blocking</string>
+</resources>

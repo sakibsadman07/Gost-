@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">ঘোস্ট টাচ ব্লকার</string>
+    <string name="notification_channel_name">টাচ ব্লকার সার্ভিস</string>
+    <string name="notification_channel_description">ক্ষতিগ্রস্ত স্ক্রিনের অবাঞ্ছিত টাচ ব্লকিং ওভারলে সক্রিয় রাখে</string>
+    <string name="notification_title_active">ঘোস্ট টাচ ব্লকার চালু আছে</string>
+    <string name="notification_title_test">১০ সেকেন্ডের সেফটি টেস্ট চালু</string>
+    <string name="notification_body_active">%1$dটি জোন ব্লক করা হয়েছে (স্ক্রিনের %2$s%%)</string>
+    <string name="notification_body_test">%1$d সেকেন্ড পর স্বয়ংক্রিয়ভাবে বন্ধ হবে</string>
+    <string name="notification_action_pause">ব্লকিং থামান</string>
+</resources>

@@ -1,0 +1,6 @@
+{
+  "name": "Ghost Touch Blocker",
+  "description": "Detects phantom touches and dead zones on damaged Android displays and blocks faulty screen areas system-wide with safety limits and bilingual English/Bengali support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
